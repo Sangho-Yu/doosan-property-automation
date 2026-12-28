@@ -410,18 +410,20 @@ class MultiPropertyAutomation:
                 try:
                     # 결제/검증 페이지 주요 요소 대기
                     await page.wait_for_selector(
-                        '#consentMobile2, input[id*="consent"][type="checkbox"], #naverSendSave',
+                        '#consentMobile2, #consentRequired, input[id*="consent"][type="checkbox"], #naverSendSave',
                         state='attached',
                         timeout=10000
                     )
 
-                    # ✅ #consentMobile2 우선, 없으면 consent 관련 체크박스 전체 탐색
+                    # ✅ #consentMobile2 / #consentRequired 우선, 없으면 consent 관련 체크박스 전체 탐색
                     result = await page.evaluate('''
                         () => {
-                            const exact = document.querySelector('#consentMobile2');
-                            if (exact) {
-                                if (!exact.checked) exact.click();
-                                return { ok: exact.checked, selector: '#consentMobile2' };
+                            for (const sel of ['#consentMobile2', '#consentRequired']) {
+                                const el = document.querySelector(sel);
+                                if (el) {
+                                    if (!el.checked) el.click();
+                                    return { ok: el.checked, selector: sel };
+                                }
                             }
                             const candidates = Array.from(
                                 document.querySelectorAll('input[type="checkbox"][id*="consent"], input[type="checkbox"][name*="consent"]')
