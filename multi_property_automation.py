@@ -190,6 +190,14 @@ class MultiPropertyAutomation:
                                 # 매물 정보 출력
                                 await self.print_property_info(row, property_number)
 
+                                # 구홍보확인서 매물은 노출종료 및 업데이트 건너뛰기
+                                row_text = (await row.inner_text()).replace(" ", "")
+                                if "구홍보확인서" in row_text or "(구)홍보확인서" in row_text or (
+                                    "홍보확인서" in row_text and "(신)" not in row_text and "신홍보" not in row_text
+                                ):
+                                    print(f"⏭️ 매물번호 {property_number}는 구홍보확인서 매물이므로 노출종료하지 않고 건너뜁니다.")
+                                    return 'SKIPPED_OLD_PROMO'
+
                                 # 업데이트 실행 및 결과 확인
                                 if self.test_mode:
                                     await self.simulate_update(property_number)
@@ -603,7 +611,9 @@ class MultiPropertyAutomation:
                 for i, property_number in enumerate(self.property_numbers, 1):
                     success = await self.process_single_property(page, property_number, i, len(self.property_numbers), last_popup_messages)
 
-                    if success:
+                    if success == 'SKIPPED_OLD_PROMO':
+                        print(f"⏭️ 매물번호 {property_number} 건너뜀 (구홍보확인서 매물 - 노출종료 제외)")
+                    elif success:
                         success_count += 1
                     else:
                         failed_properties.append(property_number)
