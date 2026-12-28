@@ -408,30 +408,51 @@ class MultiPropertyAutomation:
             checkbox_checked = False
             for attempt in range(3):  # 최대 3회 시도
                 try:
-                    # 체크박스 존재 확인
-                    await page.wait_for_selector('#consentMobile2', state='attached', timeout=10000)
+                    # 결제/검증 페이지 주요 요소 대기
+                    await page.wait_for_selector(
+                        '#consentMobile2, input[id*="consent"][type="checkbox"], #naverSendSave',
+                        state='attached',
+                        timeout=10000
+                    )
 
-                    # ✅ JavaScript로 직접 클릭 (이전 안정 버전 방식)
+                    # ✅ #consentMobile2 우선, 없으면 consent 관련 체크박스 전체 탐색
                     result = await page.evaluate('''
                         () => {
-                            const checkbox = document.querySelector('#consentMobile2');
-                            if (checkbox) {
-                                checkbox.click();
-                                // 클릭 후 실제로 체크되었는지 확인
-                                return checkbox.checked;
+                            const exact = document.querySelector('#consentMobile2');
+                            if (exact) {
+                                if (!exact.checked) exact.click();
+                                return { ok: exact.checked, selector: '#consentMobile2' };
                             }
-                            return false;
+                            const candidates = Array.from(
+                                document.querySelectorAll('input[type="checkbox"][id*="consent"], input[type="checkbox"][name*="consent"]')
+                            );
+                            if (candidates.length > 0) {
+                                for (const cb of candidates) {
+                                    if (!cb.checked) cb.click();
+                                }
+                                return {
+                                    ok: candidates.every(cb => cb.checked),
+                                    selector: candidates.map(cb => cb.id || cb.name).join(',')
+                                };
+                            }
+                            const allCbs = Array.from(document.querySelectorAll('input[type="checkbox"]')).map(cb => ({
+                                id: cb.id, name: cb.name, checked: cb.checked
+                            }));
+                            const allBtns = Array.from(document.querySelectorAll('button, a[id], input[type="button"]')).slice(0, 15).map(b => ({
+                                id: b.id, text: (b.innerText || b.value || '').trim().slice(0, 30)
+                            }));
+                            return { ok: false, url: location.href, checkboxes: allCbs, buttons: allBtns };
                         }
                     ''')
 
                     await page.wait_for_timeout(500)
 
-                    if result:
-                        print(f"   ✅ 체크박스 클릭 완료 (시도 {attempt + 1})")
+                    if result.get('ok'):
+                        print(f"   ✅ 체크박스 클릭 완료 ({result.get('selector')}, 시도 {attempt + 1})")
                         checkbox_checked = True
                         break
                     else:
-                        print(f"   ⚠️ 체크박스 클릭했지만 체크 안됨 (시도 {attempt + 1})")
+                        print(f"   ⚠️ 체크박스 미발견/미체크 (시도 {attempt + 1}): {result}")
                         if attempt < 2:
                             await page.wait_for_timeout(500)
                             continue
