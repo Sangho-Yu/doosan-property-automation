@@ -64,7 +64,7 @@ jobs:
     needs: check-schedule
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright/python:v1.55.0-noble
+      image: mcr.microsoft.com/playwright/python:v1.66.1-noble
     if: needs.check-schedule.outputs.has_schedule == 'true' || github.event.inputs.property_numbers != ''
     
     steps:
@@ -74,7 +74,7 @@ jobs:
     - name: Install Python dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install playwright
+        pip install playwright==1.66.1
         echo "✅ Playwright 패키지 설치 완료 (브라우저와 시스템 의존성은 컨테이너에 사전 설치됨)"
     
     - name: Determine property numbers
