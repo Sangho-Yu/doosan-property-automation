@@ -216,10 +216,11 @@ class MultiPropertyAutomation:
                 
                 # 다음 페이지로 이동
                 try:
-                    next_button = await page.query_selector('#wrap > div > div > div > div.sectionWrap > div.singleSection.listSection > div.pagination > span:nth-child(5) > a')
+                    next_button = await page.query_selector('.pagination a.btnArrow.next')
                     if next_button:
                         button_class = await next_button.get_attribute('class')
-                        if button_class and 'disabled' in button_class:
+                        next_val = await next_button.get_attribute('data-value')
+                        if (button_class and 'disabled' in button_class) or (next_val and int(next_val) <= current_page):
                             print("마지막 페이지에 도달했습니다.")
                             break
 
@@ -423,27 +424,26 @@ class MultiPropertyAutomation:
                         timeout=10000
                     )
 
-                    # ✅ #consentMobile2 / #consentRequired 우선, 없으면 consent 관련 체크박스 전체 탐색
+                    # ✅ #consentMobile2, #consentRequired 등 consent 관련 필수 체크박스 모두 체크
                     result = await page.evaluate('''
                         () => {
+                            const checkedSelectors = [];
                             for (const sel of ['#consentMobile2', '#consentRequired']) {
                                 const el = document.querySelector(sel);
                                 if (el) {
                                     if (!el.checked) el.click();
-                                    return { ok: el.checked, selector: sel };
+                                    if (el.checked) checkedSelectors.push(sel);
                                 }
                             }
                             const candidates = Array.from(
                                 document.querySelectorAll('input[type="checkbox"][id*="consent"], input[type="checkbox"][name*="consent"]')
                             );
-                            if (candidates.length > 0) {
-                                for (const cb of candidates) {
-                                    if (!cb.checked) cb.click();
-                                }
-                                return {
-                                    ok: candidates.every(cb => cb.checked),
-                                    selector: candidates.map(cb => cb.id || cb.name).join(',')
-                                };
+                            for (const cb of candidates) {
+                                if (!cb.checked) cb.click();
+                                if (cb.checked) checkedSelectors.push(cb.id || cb.name || 'consent');
+                            }
+                            if (checkedSelectors.length > 0) {
+                                return { ok: true, selector: Array.from(new Set(checkedSelectors)).join(',') };
                             }
                             const allCbs = Array.from(document.querySelectorAll('input[type="checkbox"]')).map(cb => ({
                                 id: cb.id, name: cb.name, checked: cb.checked
