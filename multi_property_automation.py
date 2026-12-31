@@ -342,6 +342,10 @@ class MultiPropertyAutomation:
 
                     # 2. 팝업 요소들을 Playwright API로 숨김
                     popup_selectors = [
+                        '.popup-dimmed',
+                        '[class*="popup-dimmed"]',
+                        '.layer-popup',
+                        '.popup-layer-bold',
                         'img[src*="popup"]',
                         'div[class*="popup"]',
                         'div[id*="popup"]',
@@ -355,7 +359,7 @@ class MultiPropertyAutomation:
                             for popup in popup_elements:
                                 try:
                                     # ✅ Playwright API로 개별 요소 숨김
-                                    await popup.evaluate('el => el.style.display = "none"')
+                                    await popup.evaluate('el => { el.style.display = "none"; el.style.pointerEvents = "none"; }')
                                 except:
                                     pass
                         except:
