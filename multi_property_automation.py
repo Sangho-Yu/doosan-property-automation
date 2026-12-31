@@ -135,12 +135,22 @@ class MultiPropertyAutomation:
                             for popup in popup_elements:
                                 try:
                                     # ✅ Playwright API로 개별 요소 숨김 (evaluate 대신)
-                                    await popup.evaluate('el => el.style.display = "none"')
+                                    await popup.evaluate('el => { el.style.display = "none"; el.style.pointerEvents = "none"; }')
                                 except:
                                     pass
                             print(f"✅ {selector} 팝업 제거 완료")
                     except:
                         continue
+
+                await page.evaluate('''
+                    () => {
+                        for (const el of document.querySelectorAll('.popup-dimmed, [class*="popup-dimmed"], .layer-popup, .popup-layer-bold')) {
+                            el.style.display = 'none';
+                            el.style.pointerEvents = 'none';
+                        }
+                        document.body.classList.remove('popupView');
+                    }
+                ''')
 
                 await page.wait_for_timeout(300)
 
@@ -161,6 +171,8 @@ class MultiPropertyAutomation:
                 print(f"⚠️ 테이블 로딩 지연 - 재시도 중...")
                 await page.wait_for_timeout(2000)
                 await page.wait_for_selector('table tbody tr', timeout=30000)
+
+            await handle_popup_overlay()
             
             # 매물 검색 (페이지네이션 포함)
             property_found = False
@@ -226,6 +238,7 @@ class MultiPropertyAutomation:
 
                         # 다음 페이지로 이동 (팝업은 전역 리스너가 처리)
                         print(f"📄 {current_page+1}페이지로 이동 중...")
+                        await handle_popup_overlay()
                         await next_button.click()
 
                         # 페이지 로딩 대기
